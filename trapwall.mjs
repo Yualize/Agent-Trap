@@ -1785,6 +1785,17 @@ export async function createProxy(userCfg) {
       }
 
       if (action === 'tarpit') {
+        if (cfg.pow.enabled && (method === 'GET' || method === 'HEAD') && !ASSET_EXT.test(canon) &&
+            !skipPrefixes.some((p) => canon.startsWith(p.toLowerCase()))) {
+          const bind = powBind(ctx.sidId, ctx.ipKey);
+          const pv = cookies.tw_pow ? verifyPowPass(cfg.secret, cookies.tw_pow, bind, ctx.netKey, now, cfg.pow.passTtlSecs) : { ok: false };
+          const neededBits = requiredPowBits(cfg, store, ctx, now);
+          if (!pv.ok || pv.bits < neededBits) {
+            logEvent({ ...logBase, event: 'pow_challenge' });
+            const newSidId = ctx.sidId || (ctx.cookieToSet ? ctx.cookieToSet.split('.')[0] : null);
+            return issueChallenge(res, req, ctx, now, newSidId);
+          }
+        }
         const ipCur = tarpitsByIp.get(ctx.ipKey) || 0;
         if (activeTarpits >= cfg.scoring.maxConcurrentTarpits || ipCur >= cfg.scoring.maxTarpitsPerIp) {
           M.tarpitOverflow++;

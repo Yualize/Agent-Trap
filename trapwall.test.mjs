@@ -468,6 +468,35 @@ test('resource-graph rule fires only when site has external subresources', async
   }
 });
 
+test('tarpit requires PoW before forwarding content', async () => {
+  const upstream = createUpstream();
+  const upPort = await listen(upstream);
+  const proxy = await createProxy(tmpConfig({
+    upstream: `http://127.0.0.1:${upPort}`,
+    assumeSecureContext: true,
+    pow: { enabled: true, difficultyBits: 6, skipPrefixes: ['/api/'] }
+  }));
+  try {
+    const chal = await get(proxy.port, '/', { ua: 'curl/8.5.0' });
+    assert.equal(chal.status, 200);
+    assert.match(chal.body, /Security check/);
+    assert.doesNotMatch(chal.body, /Calm scheduling/);
+    const nonce = extractNonce(chal.body);
+    const bits = Number(/const bits=(\d+)/.exec(chal.body)?.[1] || 6);
+    const sid = cookieValue(chal.cookies, 'sid');
+    const solved = await get(proxy.port, `/__tw/pow?n=${encodeURIComponent(nonce)}&c=${solvePow(nonce, bits)}&to=%2F`, { cookie: sid });
+    assert.equal(solved.status, 302);
+    const powCookie = cookieValue(solved.cookies, 'tw_pow');
+    assert.ok(powCookie.startsWith('tw_pow='));
+    const page = await get(proxy.port, '/', { ua: 'curl/8.5.0', cookie: `${sid}; ${powCookie}` });
+    assert.equal(page.status, 200);
+    assert.match(page.body, /Calm scheduling/);
+  } finally {
+    await proxy.close();
+    upstream.close();
+  }
+});
+
 test('tarpit concurrency cap returns 429 on overflow', async () => {
   const upstream = createUpstream();
   const upPort = await listen(upstream);
