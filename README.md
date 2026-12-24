@@ -42,15 +42,22 @@ location / {
 
 ## Config penting (`config.json`)
 
-- `scoring.tarpitThreshold` (30), `scoring.trapThreshold` (60), `scoring.trapTtlSecs` (1800), `scoring.windowSecs` (600).
-- `scoring.ipBucketWeightPercent` (100), `subnetBucketWeightPercent` (50).
-- `pow.enabled`, `pow.difficultyBits` (14), `pow.skipPrefixes` (`["/api/","/__tw/"]`).
-- `site.mirror` true → snapshot homepage upstream untuk decoy; `site.apiTokenField` nama field canary di JSON palsu.
-- `allowlist.ips` (IP/CIDR v4, exact v6), `allowlist.userAgents` (substring).
-- `adminToken` → `GET /__tw/metrics` (Bearer); tanpa token valid, path itu jadi honeypot.
-- `eventsFile` JSONL; `webhookUrl` dipanggil saat canary dipakai; `hashIpsInLogs`.
+- `internalPrefix`: prefix endpoint internal (default kode `'/__tw'`, override produksi di `config.json`: `'/_edge'`). Prefix ini otomatis masuk ke `pow.skipPrefixes`.
+- `trustedProxyHops` (1): parsing `X-Forwarded-For` kanan-ke-kiri saat `trustForwardedFor: true`.
+- `assumeSecureContext` (false): aktifkan cek header khusus HTTPS bila TLS diterminasi sebelum proxy.
+- `scoring.tarpitThreshold` (30), `scoring.trapThreshold` (60), `scoring.trapTtlSecs` (1800, eskalasi 6h → 24h → 7d), `scoring.windowSecs` (600).
+- `scoring.ipBucketWeightPercent` (100), `scoring.subnetBucketWeightPercent` (50). Subnet `/24` / `/64` (ekspansi IPv6 kanonik) hanya masuk trap setelah ≥2 IP berbeda memicu sinyal kuat dan tidak pernah auto-403.
+- `scoring.maxConcurrentTarpits` (64), `scoring.maxTarpitsPerIp` (4) — overflow mengembalikan `429 Retry-After: 5`.
+- `pow.enabled`, `pow.difficultyBits` (14), `pow.maxDifficultyBits` (18), `pow.challengeTtlSecs` (120), `pow.passTtlSecs` (86400), `pow.attestMode` (`'score'` | `'enforce'`), `pow.skipPrefixes` (`["/api/"]`). Cookie `tw_pow` adalah token ter-HMAC terpisah (`powok:`) yang terikat ke `sid`/IP; nonce single-use di SQLite `pow_nonces`.
+- `tripwire`: `{ enabled, robotsBait, commentBait, hiddenLink }` — menyuntikkan bait HMAC di `/robots.txt`, komentar HTML, dan link tersembunyi `display:none`/`aria-hidden` (mengecualikan prefetch/aset/`/api/`). Korelasi lintas-IP disimpan di SQLite `trip_tags`.
+- `canary`: `{ format: 'sk_live' | 'prefixed' | 'jwt_hs256', prefix: '' }`. `detectCanary` memeriksa semua format aktif agar rotasi tidak memutus tag lama.
+- `decoy`: `{ profile: 'compat' | 'adaptive', mirrorMaxPages: 8, mirrorRefreshSecs: 900, entities: [], watermarkDomain: 'example.invalid', canaryAction: 'block' | 'decoy_poison' }`. Profil `'adaptive'` meng-crawl beberapa halaman upstream, memakai layout/kosakata situs asli, seed deterministik lintas-IP (`site-graph`), 404 konsisten untuk path tak dikenal, dan redirect `302 ?err=1` pada POST login tanpa mencatat password.
+- `site.mirror` true → snapshot upstream untuk decoy; `site.apiTokenField` nama field canary di JSON palsu.
+- `allowlist.ips` (IP/CIDR v4 & v6 kanonik), `allowlist.userAgents`, `allowlist.crawlerDnsSuffixes` (verifikasi FCrDNS via `node:dns/promises` + cache).
+- `adminToken` → `GET <internalPrefix>/metrics` (Bearer); tanpa token valid, path itu jadi honeypot.
+- `eventsFile` (async rotating JSONL, `eventsMaxBytes` default 50 MB); `maxIdentities` (100000) + GC SQLite tiap 5 menit; `webhookUrl`; `hashIpsInLogs`.
 
-Endpoint: `GET /healthz`; `GET /__tw/metrics`; `GET /__tw/pow` (verifikasi PoW, internal).
+Endpoint: `GET /healthz`; `GET <internalPrefix>/metrics`; `GET|POST <internalPrefix>/pow` (verifikasi PoW + attestasi JS).
 
 ## Batas
 

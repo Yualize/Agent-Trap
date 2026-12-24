@@ -4,21 +4,48 @@
   "mode": "enforce",
   "secret": "change-me-to-a-long-random-secret-0123456789",
   "adminToken": "dev-admin-token-change-me",
+  "internalPrefix": "/_edge",
   "trustForwardedFor": false,
+  "trustedProxyHops": 1,
+  "assumeSecureContext": false,
   "hashIpsInLogs": false,
   "stateFile": "trapwall.sqlite",
   "eventsFile": "events.jsonl",
+  "eventsMaxBytes": 52428800,
+  "maxIdentities": 100000,
   "webhookUrl": "",
+  "tripwire": {
+    "enabled": true,
+    "robotsBait": true,
+    "commentBait": true,
+    "hiddenLink": true
+  },
   "pow": {
     "enabled": true,
     "difficultyBits": 14,
-    "skipPrefixes": ["/api/", "/__tw/"]
+    "maxDifficultyBits": 18,
+    "challengeTtlSecs": 120,
+    "passTtlSecs": 86400,
+    "attestMode": "score",
+    "skipPrefixes": ["/api/"]
+  },
+  "canary": {
+    "format": "jwt_hs256",
+    "prefix": ""
+  },
+  "decoy": {
+    "profile": "adaptive",
+    "mirrorMaxPages": 8,
+    "mirrorRefreshSecs": 900,
+    "entities": [],
+    "watermarkDomain": "example.invalid",
+    "canaryAction": "block"
   },
   "site": {
     "name": "",
     "tagline": "",
     "accent": "#0e7490",
     "mirror": true,
-    "apiTokenField": "service_token"
+    "apiTokenField": "token"
   }
 }
