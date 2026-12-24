@@ -1,0 +1,5 @@
+trapwall.sqlite
+trapwall.sqlite-wal
+trapwall.sqlite-shm
+events.jsonl
+node_modules/

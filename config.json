@@ -1,0 +1,24 @@
+{
+  "listen": "127.0.0.1:8080",
+  "upstream": "http://127.0.0.1:3000",
+  "mode": "enforce",
+  "secret": "change-me-to-a-long-random-secret-0123456789",
+  "adminToken": "dev-admin-token-change-me",
+  "trustForwardedFor": false,
+  "hashIpsInLogs": false,
+  "stateFile": "trapwall.sqlite",
+  "eventsFile": "events.jsonl",
+  "webhookUrl": "",
+  "pow": {
+    "enabled": true,
+    "difficultyBits": 14,
+    "skipPrefixes": ["/api/", "/__tw/"]
+  },
+  "site": {
+    "name": "",
+    "tagline": "",
+    "accent": "#0e7490",
+    "mirror": true,
+    "apiTokenField": "service_token"
+  }
+}
